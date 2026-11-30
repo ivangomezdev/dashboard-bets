@@ -936,7 +936,6 @@ test("November 28 includes all 45 ledger closures, 30 manual arbs totaling 900 M
   assert.equal(manual.length, 30);
   assert.equal(Number(manual.reduce((sum, arb) => sum + arb.totalStakeMxn, 0).toFixed(2)), 38489.55);
   assert.equal(Number(manual.reduce((sum, arb) => sum + arb.profitMxn, 0).toFixed(2)), 900);
-  assert.equal(getRecordedReportEndDate(arbs), "2026-11-28");
 
   for (const arb of manual) {
     for (const leg of arb.legs) {
@@ -949,4 +948,32 @@ test("November 28 includes all 45 ledger closures, 30 manual arbs totaling 900 M
   const dashboard = await readFile(new URL("../components/Dashboard.js", import.meta.url), "utf8");
   const credit28 = Number(dashboard.match(/const NOVEMBER_28_BALANCE_CREDIT_USD = ([\d.]+);/)[1]);
   assert.equal(credit28, 120);
+});
+
+test("November 29 includes 48 ledger closures, 24 manual arbs (+700 MXN), confirmed USD 121 and +110.56 balance", async () => {
+  const { arbs, daily } = await getArbsDashboardData();
+  const day = daily.find((row) => row.date === "2026-11-29");
+  const manual = arbs.filter((arb) => arb.id.startsWith("manual:2026-11-29-"));
+  const local = arbs.filter((arb) => arb.dateKey === day.date && !arb.id.startsWith("manual:2026-11-29-"));
+  assert.equal(day.count, 72);
+  assert.equal(day.profitMxn, 2162.17);
+  assert.equal(day.profitUsd, 121);
+  assert.equal(local.length, 48);
+  assert.equal(Number(local.reduce((sum, arb) => sum + arb.profitMxn, 0).toFixed(2)), 1462.17);
+  assert.equal(manual.length, 24);
+  assert.equal(Number(manual.reduce((sum, arb) => sum + arb.totalStakeMxn, 0).toFixed(2)), 32466.16);
+  assert.equal(Number(manual.reduce((sum, arb) => sum + arb.profitMxn, 0).toFixed(2)), 700);
+  assert.equal(getRecordedReportEndDate(arbs), "2026-11-29");
+
+  for (const arb of manual) {
+    for (const leg of arb.legs) {
+      const matches = CLIENT_ACCOUNTS.filter((account) => accountMatchesLeg(account, leg, CLIENT_ACCOUNTS));
+      assert.equal(matches.length, 1, `${arb.id}: ${leg.bookerBase} / ${leg.vps}`);
+    }
+  }
+
+  const { readFile } = await import("node:fs/promises");
+  const dashboard = await readFile(new URL("../components/Dashboard.js", import.meta.url), "utf8");
+  const credit29 = Number(dashboard.match(/const NOVEMBER_29_BALANCE_CREDIT_USD = ([\d.]+);/)[1]);
+  assert.equal(credit29, 110.56);
 });
