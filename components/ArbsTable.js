@@ -30,7 +30,7 @@ function inferSport(arb) {
   return { icon: "⚽", label: "Futbol" };
 }
 
-export default function ArbsTable({ arbs, simulated = false }) {
+export default function ArbsTable({ arbs }) {
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(arbs.length / pageSize));
@@ -56,8 +56,6 @@ export default function ArbsTable({ arbs, simulated = false }) {
 
   const firstVisible = (page - 1) * pageSize + 1;
   const lastVisible = Math.min(page * pageSize, arbs.length);
-  const currency = simulated ? "MXN" : "USD";
-  const formatAmount = simulated ? formatMoney : formatMxnAsUsd;
 
   return (
     <>
@@ -91,10 +89,10 @@ export default function ArbsTable({ arbs, simulated = false }) {
               <th>Fecha</th>
               <th>Evento</th>
               <th>Mercado</th>
-              <th>Stake {currency}</th>
-              <th>Payout {currency}</th>
-              <th>Resultado {currency}</th>
-              <th>{simulated ? "Ganador simulado" : "Ganador"}</th>
+              <th>Stake USD</th>
+              <th>Payout USD</th>
+              <th>Resultado USD</th>
+              <th>Ganador</th>
             </tr>
           </thead>
           <tbody>
@@ -105,9 +103,7 @@ export default function ArbsTable({ arbs, simulated = false }) {
                 <tr key={arb.id}>
                   <td>
                     <span className="muted">{arb.dateKey}</span>
-                    <small>{simulated
-                      ? arb.replicationRole === "replica" ? "Réplica" : "Base"
-                      : formatDateTime(arb.createdAt || arb.closedAt)}</small>
+                    <small>{formatDateTime(arb.createdAt || arb.closedAt)}</small>
                   </td>
                   <td>
                     <details>
@@ -142,11 +138,9 @@ export default function ArbsTable({ arbs, simulated = false }) {
                     </details>
                   </td>
                   <td>{arb.market}</td>
-                  <td>{formatAmount(arb.totalStakeMxn)}</td>
-                  <td>{formatAmount(arb.payoutMxn)}</td>
-                  <td className={profitClass(simulated ? arb.profitMxn : arb.profitUsd)}>
-                    {formatMoney(simulated ? arb.profitMxn : arb.profitUsd, currency)}
-                  </td>
+                  <td>{formatMxnAsUsd(arb.totalStakeMxn)}</td>
+                  <td>{formatMxnAsUsd(arb.payoutMxn)}</td>
+                  <td className={profitClass(arb.profitUsd)}>{formatMoney(arb.profitUsd, "USD")}</td>
                   <td><BookmakerName name={arb.winningBooker} /></td>
                 </tr>
               );

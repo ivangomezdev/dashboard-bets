@@ -295,17 +295,6 @@ export default function Dashboard({ onLogout }) {
         <Filters filters={filters} onChange={setFilters} options={filterOptions} />
         <ArbsTable arbs={filteredArbs} />
       </section>
-      {data.simulations?.length ? (
-        <section className="table-section" aria-labelledby="simulations-title">
-          <div className="section-heading">
-            <div>
-              <h2 id="simulations-title">Simulaciones</h2>
-              <p>Ganancia simulada: {formatMoney(data.simulations.reduce((sum, arb) => sum + arb.profitMxn, 0))} MXN</p>
-            </div>
-          </div>
-          <ArbsTable arbs={data.simulations} simulated />
-        </section>
-      ) : null}
         </>
       )}
     </main>

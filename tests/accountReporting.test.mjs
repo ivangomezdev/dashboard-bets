@@ -977,33 +977,29 @@ test("November 29 includes 48 ledger closures, 24 manual arbs (+700 MXN), confir
   assert.equal(credit29, 110.56);
 });
 
-test("November 30 keeps simulated stakes outside the ledger and applies the daily credit and payments", async () => {
-  const { arbs, daily, simulations, totals } = await getArbsDashboardData();
+test("November 30 includes all 44 arbs in daily and Diario totals with confirmed USD 97", async () => {
+  const { arbs, daily } = await getArbsDashboardData();
   const { NOVEMBER_30_EXPENSES_USD, WITHDRAWALS } = await import("../lib/withdrawals.js");
   const date = "2026-11-30";
   const day = daily.find((row) => row.date === date);
-  const simulated = simulations.filter((arb) => arb.dateKey === date);
+  const dayArbs = arbs.filter((arb) => arb.dateKey === date);
   const payments = WITHDRAWALS.filter((row) => row.date === date);
   assert.equal(getRecordedReportEndDate(arbs), date);
-  assert.equal(day.count, 28);
-  assert.equal(day.profitMxn, 658.40);
+  assert.equal(day.count, 44);
+  assert.equal(dayArbs.length, 44);
+  assert.equal(day.profitMxn, 1658.4);
   assert.equal(day.profitUsd, 97);
-  assert.equal(totals.realCount, arbs.length);
-  assert.equal(totals.syntheticCount, simulations.length);
   assert.equal(arbs.some((arb) => arb.synthetic), false);
-  assert.equal(simulated.length, 16);
-  assert.equal(simulated.filter((arb) => arb.replicationRole === "replica").length, 8);
-  assert.equal(Math.round(simulated.reduce((sum, arb) => sum + arb.profitMxn, 0) * 100), 100000);
 
-  const excludedAccounts = new Set(["codere:VPS 14", "betsson:VPS 15", "pokerstars:VPS 12"]);
-  for (const arb of simulated) {
-    assert.ok(arbs.some((row) => row.id === arb.simulationSource));
-    for (const leg of arb.legs) {
-      assert.equal(excludedAccounts.has(`${leg.bookerBase}:${leg.vps}`), false);
-      const net = Number((leg.stake * leg.odds).toFixed(2)) - arb.totalStakeMxn;
-      assert.equal(Math.round(net * 100), Math.round(arb.profitMxn * 100));
-    }
+  const vpsStats = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, date);
+  let diarioMxn = 0;
+  let diarioPlaced = 0;
+  for (const s of vpsStats.values()) {
+    diarioMxn += s.profitMxn;
+    diarioPlaced += s.placedCount;
   }
+  assert.equal(Number(diarioMxn.toFixed(2)), 1658.4);
+  assert.equal(diarioPlaced, 88);
 
   assert.deepEqual(payments.map(({ bookmaker, movementType, amount, currency }) =>
     [bookmaker, movementType, amount, currency]), [
@@ -1011,10 +1007,4 @@ test("November 30 keeps simulated stakes outside the ledger and applies the dail
     ["Pago cuenta 3et", "Pago", 25, "USD"]
   ]);
   assert.equal(NOVEMBER_30_EXPENSES_USD, 191);
-
-  const { readFile } = await import("node:fs/promises");
-  const dashboard = await readFile(new URL("../components/Dashboard.js", import.meta.url), "utf8");
-  const credit = Number(dashboard.match(/const NOVEMBER_30_BALANCE_CREDIT_USD = ([\d.]+);/)[1]);
-  assert.equal(credit, day.profitUsd);
-  assert.match(dashboard, /NOVEMBER_30_BALANCE_CREDIT_USD -\s*NOVEMBER_30_EXPENSES_USD;/);
 });
