@@ -977,7 +977,7 @@ test("November 29 includes 48 ledger closures, 24 manual arbs (+700 MXN), confir
   assert.equal(credit29, 110.56);
 });
 
-test("November 30 includes all 44 arbs in daily and Diario totals with confirmed USD 88", async () => {
+test("November 30 includes all 44 arbs in daily and Diario totals with confirmed USD 88.94", async () => {
   const { arbs, daily } = await getArbsDashboardData();
   const { NOVEMBER_30_EXPENSES_USD, WITHDRAWALS } = await import("../lib/withdrawals.js");
   const date = "2026-11-30";
@@ -988,7 +988,7 @@ test("November 30 includes all 44 arbs in daily and Diario totals with confirmed
   assert.equal(day.count, 44);
   assert.equal(dayArbs.length, 44);
   assert.equal(day.profitMxn, 1658.4);
-  assert.equal(day.profitUsd, 88);
+  assert.equal(day.profitUsd, 88.94);
   assert.equal(arbs.some((arb) => arb.synthetic), false);
 
   const vpsStats = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, date);
