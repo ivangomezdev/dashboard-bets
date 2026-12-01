@@ -12,7 +12,7 @@ import TotalizedSection from "@/components/TotalizedSection";
 import WithdrawalsSection from "@/components/WithdrawalsSection";
 import { ACTIVE_CLIENT_COUNT, CLIENT_ACCOUNTS } from "@/lib/clientAccounts";
 import { formatMoney } from "@/lib/format";
-import { WITHDRAWALS } from "@/lib/withdrawals";
+import { NOVEMBER_30_EXPENSES_USD, WITHDRAWALS } from "@/lib/withdrawals";
 
 // Saldo confirmado antes de registrar el 21/11.
 const BALANCE_BEFORE_NOVEMBER_21_USD = 11632.70;
@@ -27,6 +27,7 @@ const NOVEMBER_26_BALANCE_CREDIT_USD = 98;
 const NOVEMBER_27_BALANCE_CREDIT_USD = 91;
 const NOVEMBER_28_BALANCE_CREDIT_USD = 120;
 const NOVEMBER_29_BALANCE_CREDIT_USD = 110.56;
+const NOVEMBER_30_BALANCE_CREDIT_USD = 97;
 const CURRENT_BALANCE_USD =
   BALANCE_BEFORE_NOVEMBER_21_USD +
   NOVEMBER_21_BALANCE_CREDIT_USD +
@@ -38,7 +39,9 @@ const CURRENT_BALANCE_USD =
   NOVEMBER_26_BALANCE_CREDIT_USD +
   NOVEMBER_27_BALANCE_CREDIT_USD +
   NOVEMBER_28_BALANCE_CREDIT_USD +
-  NOVEMBER_29_BALANCE_CREDIT_USD;
+  NOVEMBER_29_BALANCE_CREDIT_USD +
+  NOVEMBER_30_BALANCE_CREDIT_USD -
+  NOVEMBER_30_EXPENSES_USD;
 
 function withoutUsdCode(value) {
   return String(value).trim().replace(/^(-?)USD\s*/i, "$1$");
@@ -176,7 +179,7 @@ export default function Dashboard({ onLogout }) {
       : activeView === "totalized"
         ? { eyebrow: "Resultados consolidados", heading: "Totalizado" }
       : activeView === "withdrawals"
-        ? { eyebrow: "Movimientos", heading: "Retiros" }
+        ? { eyebrow: "Movimientos", heading: "Ingresos y retiros" }
         : { eyebrow: "Closed arbs", heading: "Resumen de resultados" };
 
   return (
@@ -226,7 +229,7 @@ export default function Dashboard({ onLogout }) {
               onClick={() => setActiveView("withdrawals")}
               type="button"
             >
-              Retiros
+              Ingresos y retiros
             </button>
           </nav>
           <button className="secondary-button" onClick={loadData}>Actualizar</button>
@@ -253,7 +256,12 @@ export default function Dashboard({ onLogout }) {
         />
         <StatCard label="Stake total" value={formatCompactMxn(totals.totalStakeMxn)} detail="Apostado total" />
         <StatCard label="Arbs resueltos" value={totals.totalArbs} detail={`${totals.positive} positivos - ${totals.negative} negativos`} />
-        <StatCard label="Dia mas reciente" value={lastDay ? formatMoney(lastDay.profitUsd, "USD") : "$0.00"} detail={lastDay ? `${lastDay.date} - ${lastDay.count} arbs` : "Sin datos"} tone={lastDay?.profitUsd >= 0 ? "good" : "bad"} />
+        <StatCard
+          label="Día más reciente"
+          value={lastDay ? formatMoney(lastDay.profitUsd, "USD") : "$0.00"}
+          detail={lastDay ? `${lastDay.date} · ${lastDay.count} arbs` : "Sin datos"}
+          tone={lastDay?.profitUsd >= 0 ? "good" : "bad"}
+        />
         <button className="stat-card clients-card" type="button" onClick={() => setActiveView("clients")}>
           <span>Clientes disponibles</span>
           <strong>{ACTIVE_CLIENT_COUNT}</strong>
@@ -287,6 +295,17 @@ export default function Dashboard({ onLogout }) {
         <Filters filters={filters} onChange={setFilters} options={filterOptions} />
         <ArbsTable arbs={filteredArbs} />
       </section>
+      {data.simulations?.length ? (
+        <section className="table-section" aria-labelledby="simulations-title">
+          <div className="section-heading">
+            <div>
+              <h2 id="simulations-title">Simulaciones</h2>
+              <p>Ganancia simulada: {formatMoney(data.simulations.reduce((sum, arb) => sum + arb.profitMxn, 0))} MXN</p>
+            </div>
+          </div>
+          <ArbsTable arbs={data.simulations} simulated />
+        </section>
+      ) : null}
         </>
       )}
     </main>

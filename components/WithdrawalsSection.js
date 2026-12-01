@@ -35,8 +35,8 @@ export default function WithdrawalsSection({ withdrawals }) {
       <div className="withdrawals-overview">
         <div>
           <span className="eyebrow">Historial de movimientos</span>
-          <h2 id="withdrawals-title">Retiros</h2>
-          <p>Selecciona un movimiento para consultar su comprobante.</p>
+          <h2 id="withdrawals-title">Ingresos y retiros</h2>
+          <p>Selecciona un movimiento para consultar su detalle.</p>
         </div>
         <div className="withdrawals-total">
           <span>{withdrawals.length} movimientos</span>
