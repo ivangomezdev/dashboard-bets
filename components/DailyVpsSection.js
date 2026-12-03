@@ -233,10 +233,10 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
               <strong>{formatSignedMoney(dayResult?.profitMxn ?? summary.totalProfitMxn, "MXN")}</strong>
               <small>{formatSignedMoney(dayResult?.profitUsd ?? summary.totalProfitUsd, "USD")}</small>
             </span>
-            {daySimulations.length > 0 ? (
-              <span className="daily-vps-pill">
-                <strong>{formatSignedMoney((dayResult?.profitMxn ?? summary.totalProfitMxn) + simulatedProfitMxn, "MXN")}</strong>
-                <small>con simulaciones</small>
+            {dayResult?.profitWithSimulationsUsd !== undefined ? (
+              <span className={`daily-vps-pill ${getTone(dayResult.profitWithSimulationsMxn)}`}>
+                <strong>{formatSignedMoney(dayResult.profitWithSimulationsMxn, "MXN")}</strong>
+                <small>{formatSignedMoney(dayResult.profitWithSimulationsUsd, "USD")} con simulaciones</small>
               </span>
             ) : null}
           </div>

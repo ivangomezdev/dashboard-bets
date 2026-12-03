@@ -60,7 +60,7 @@ export default function DailyChart({ daily }) {
     .slice(-11)
     .map((day) => ({
       ...day,
-      profitUsd: DAILY_RESULT_OVERRIDES_USD[day.date] ?? day.profitUsd ?? mxnToUsd(day.profitMxn)
+      profitUsd: DAILY_RESULT_OVERRIDES_USD[day.date] ?? day.profitWithSimulationsUsd ?? day.profitUsd ?? mxnToUsd(day.profitMxn)
     }));
 
   return (
@@ -96,7 +96,9 @@ export default function DailyChart({ daily }) {
                   ? ["Sin apuestas", "Configuración"]
                   : [
                       formatMoney(value, "USD"),
-                      name === "profitUsd" ? "Resultado USD" : name
+                      name === "profitUsd"
+                        ? item?.payload?.profitWithSimulationsUsd === undefined ? "Resultado USD" : "Resultado USD con simulaciones"
+                        : name
                     ]
               }
               labelFormatter={(label) => `Dia ${label}`}

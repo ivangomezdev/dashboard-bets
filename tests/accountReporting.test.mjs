@@ -1020,6 +1020,8 @@ test("December 1 shows zero activity and December 2 includes the closed bets and
   assert.equal(closed.count, 30);
   assert.equal(closed.profitMxn, 1098.19);
   assert.equal(closed.profitUsd, 55.91);
+  assert.equal(closed.profitWithSimulationsMxn, 2098.19);
+  assert.equal(closed.profitWithSimulationsUsd, 106.82);
   const simulated = simulations.filter((arb) => arb.dateKey === closedDate);
   assert.equal(simulated.length, 16);
   assert.equal(simulated.filter((arb) => arb.replicationRole === "replica").length, 8);
