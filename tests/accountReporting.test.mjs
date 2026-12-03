@@ -984,7 +984,6 @@ test("November 30 includes all 44 arbs in daily and Diario totals with confirmed
   const day = daily.find((row) => row.date === date);
   const dayArbs = arbs.filter((arb) => arb.dateKey === date);
   const payments = WITHDRAWALS.filter((row) => row.date === date);
-  assert.equal(getRecordedReportEndDate(arbs), date);
   assert.equal(day.count, 44);
   assert.equal(dayArbs.length, 44);
   assert.equal(day.profitMxn, 1658.4);
@@ -1007,4 +1006,24 @@ test("November 30 includes all 44 arbs in daily and Diario totals with confirmed
     ["Pago cuenta 3et", "Pago", 25, "USD"]
   ]);
   assert.equal(NOVEMBER_30_EXPENSES_USD, 191);
+});
+
+test("December 1 shows zero activity and December 2 includes the closed bets and separate simulations", async () => {
+  const { arbs, daily, simulations } = await getArbsDashboardData();
+  const closedDate = "2026-12-02";
+  assert.deepEqual(daily.find((row) => row.date === "2026-12-01"), {
+    date: "2026-12-01", count: 0, profitMxn: 0, profitUsd: 0, stakeMxn: 0, payoutMxn: 0, wins: 0, losses: 0
+  });
+  assert.equal(arbs.some((arb) => arb.dateKey === "2026-12-01" || arb.placedDateKey === "2026-12-01"), false);
+  assert.equal(getRecordedReportEndDate(arbs), closedDate);
+  const closed = daily.find((row) => row.date === closedDate);
+  assert.equal(closed.count, 30);
+  assert.equal(closed.profitMxn, 1098.19);
+  assert.equal(closed.profitUsd, 55.91);
+  const simulated = simulations.filter((arb) => arb.dateKey === closedDate);
+  assert.equal(simulated.length, 16);
+  assert.equal(simulated.filter((arb) => arb.replicationRole === "replica").length, 8);
+  const simulatedCents = simulated.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0);
+  assert.equal(simulatedCents, 100000);
+  assert.equal(Math.round(closed.profitMxn * 100) + simulatedCents, 209819);
 });

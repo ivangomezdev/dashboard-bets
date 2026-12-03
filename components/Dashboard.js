@@ -238,7 +238,7 @@ export default function Dashboard({ onLogout }) {
       </header>
 
       {activeView === "daily" ? (
-        <DailyVpsSection accounts={CLIENT_ACCOUNTS} arbs={data.arbs} daily={data.daily} />
+        <DailyVpsSection accounts={CLIENT_ACCOUNTS} arbs={data.arbs} daily={data.daily} simulations={data.simulations} />
       ) : activeView === "clients" ? (
         <ClientsSection accounts={CLIENT_ACCOUNTS} arbs={data.arbs} daily={data.daily} />
       ) : activeView === "totalized" ? (

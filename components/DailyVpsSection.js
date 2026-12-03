@@ -40,7 +40,7 @@ function getTone(value) {
   return "is-neutral";
 }
 
-export default function DailyVpsSection({ accounts, arbs, daily }) {
+export default function DailyVpsSection({ accounts, arbs, daily, simulations = [] }) {
   const latestDate = useMemo(() => {
     const dates = Array.from(new Set([
       ...daily.map((day) => day.date),
@@ -59,6 +59,12 @@ export default function DailyVpsSection({ accounts, arbs, daily }) {
   const resultsRef = useRef(null);
 
   const date = selectedDate && selectedDate >= DAILY_VPS_START_DATE ? selectedDate : latestDate;
+  const dayResult = daily.find((day) => day.date === date);
+  const daySimulations = useMemo(
+    () => simulations.filter((arb) => arb.dateKey === date),
+    [simulations, date]
+  );
+  const simulatedProfitMxn = daySimulations.reduce((total, arb) => total + arb.profitMxn, 0);
 
   const dailyStats = useMemo(
     () => getDailyVpsActivity(accounts, arbs, date),
@@ -223,10 +229,16 @@ export default function DailyVpsSection({ accounts, arbs, daily }) {
             <span className="daily-vps-pill">
               <strong>{summary.activeVpsCount}</strong> VPS con actividad
             </span>
-            <span className={`daily-vps-pill ${getTone(summary.totalProfitMxn)}`}>
-              <strong>{formatSignedMoney(summary.totalProfitMxn, "MXN")}</strong>
-              <small>{formatSignedMoney(summary.totalProfitUsd, "USD")}</small>
+            <span className={`daily-vps-pill ${getTone(dayResult?.profitMxn ?? summary.totalProfitMxn)}`}>
+              <strong>{formatSignedMoney(dayResult?.profitMxn ?? summary.totalProfitMxn, "MXN")}</strong>
+              <small>{formatSignedMoney(dayResult?.profitUsd ?? summary.totalProfitUsd, "USD")}</small>
             </span>
+            {daySimulations.length > 0 ? (
+              <span className="daily-vps-pill">
+                <strong>{formatSignedMoney((dayResult?.profitMxn ?? summary.totalProfitMxn) + simulatedProfitMxn, "MXN")}</strong>
+                <small>con simulaciones</small>
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -261,6 +273,13 @@ export default function DailyVpsSection({ accounts, arbs, daily }) {
           </label>
         </div>
       </div>
+
+      {daySimulations.length > 0 ? (
+        <details className="table-section">
+          <summary>{daySimulations.length} arbs simulados · {formatSignedMoney(simulatedProfitMxn, "MXN")}</summary>
+          <ArbsTable arbs={daySimulations} simulated />
+        </details>
+      ) : null}
 
       <div className="totalized-dimension-toggle" role="tablist" aria-label="Modo de comparación diario">
         <button
