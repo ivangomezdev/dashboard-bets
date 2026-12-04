@@ -97,7 +97,7 @@ export default function DailyChart({ daily }) {
                   : [
                       formatMoney(value, "USD"),
                       name === "profitUsd"
-                        ? item?.payload?.profitWithSimulationsUsd === undefined ? "Resultado USD" : "Resultado USD con simulaciones"
+                        ? item?.payload?.profitWithSimulationsUsd === undefined ? "Resultado USD" : "Total combinado (USD)"
                         : name
                     ]
               }

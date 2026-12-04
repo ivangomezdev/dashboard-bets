@@ -94,7 +94,7 @@ export default function ArbsTable({ arbs, simulated = false }) {
               <th>Stake {currency}</th>
               <th>Payout {currency}</th>
               <th>Resultado {currency}</th>
-              <th>{simulated ? "Ganador simulado" : "Ganador"}</th>
+              <th>{simulated ? "Casa asignada" : "Ganador"}</th>
             </tr>
           </thead>
           <tbody>

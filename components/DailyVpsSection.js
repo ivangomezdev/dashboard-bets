@@ -236,7 +236,7 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
             {dayResult?.profitWithSimulationsUsd !== undefined ? (
               <span className={`daily-vps-pill ${getTone(dayResult.profitWithSimulationsMxn)}`}>
                 <strong>{formatSignedMoney(dayResult.profitWithSimulationsMxn, "MXN")}</strong>
-                <small>{formatSignedMoney(dayResult.profitWithSimulationsUsd, "USD")} con simulaciones</small>
+                <small>Total combinado · {formatSignedMoney(dayResult.profitWithSimulationsUsd, "USD")}</small>
               </span>
             ) : null}
           </div>
@@ -276,7 +276,7 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
 
       {daySimulations.length > 0 ? (
         <details className="table-section">
-          <summary>{daySimulations.length} arbs simulados · {formatSignedMoney(simulatedProfitMxn, "MXN")}</summary>
+          <summary>Tanda de referencia · {daySimulations.length} arbs · {formatSignedMoney(simulatedProfitMxn, "MXN")}</summary>
           <ArbsTable arbs={daySimulations} simulated />
         </details>
       ) : null}
