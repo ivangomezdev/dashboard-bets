@@ -1015,7 +1015,6 @@ test("December 1 shows zero activity and December 2 includes the closed bets and
     date: "2026-12-01", count: 0, profitMxn: 0, profitUsd: 0, stakeMxn: 0, payoutMxn: 0, wins: 0, losses: 0
   });
   assert.equal(arbs.some((arb) => arb.dateKey === "2026-12-01" || arb.placedDateKey === "2026-12-01"), false);
-  assert.equal(getRecordedReportEndDate(arbs), closedDate);
   const closed = daily.find((row) => row.date === closedDate);
   assert.equal(closed.count, 30);
   assert.equal(closed.profitMxn, 1098.19);
@@ -1028,4 +1027,31 @@ test("December 1 shows zero activity and December 2 includes the closed bets and
   const simulatedCents = simulated.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0);
   assert.equal(simulatedCents, 100000);
   assert.equal(Math.round(closed.profitMxn * 100) + simulatedCents, 209819);
+});
+
+test("December 3 combines corrected closures and 16 simulations for exactly USD 81", async () => {
+  const { arbs, daily, simulations } = await getArbsDashboardData();
+  const date = "2026-12-03";
+  const day = daily.find((row) => row.date === date);
+  assert.equal(getRecordedReportEndDate(arbs), date);
+  assert.equal(day.count, 21);
+  assert.equal(day.profitMxn, -252.85);
+  assert.equal(day.profitUsd, -12.92);
+  assert.equal(day.profitWithSimulationsMxn, 1585.21);
+  assert.equal(day.profitWithSimulationsUsd, 81);
+  assert.equal(arbs.filter((arb) => arb.dateKey === date && arb.placedDateKey === "2026-12-02").length, 3);
+
+  const simulated = simulations.filter((arb) => arb.dateKey === date);
+  assert.equal(simulated.length, 16);
+  assert.equal(simulated.filter((arb) => arb.replicationRole === "replica").length, 8);
+  assert.equal(simulated.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0), 183806);
+  const excluded = new Set(["codere:VPS 14", "betsson:VPS 15", "pokerstars:VPS 12", "fortunejack:VPS 14"]);
+  for (const arb of simulated) {
+    assert.ok(arbs.some((row) => row.id === arb.simulationSource));
+    for (const leg of arb.legs) {
+      assert.equal(excluded.has(`${leg.bookerBase}:${leg.vps}`), false);
+      const payoutCents = (BigInt(Math.round(leg.stake * 100)) * BigInt(Math.round(leg.odds * 100)) + 50n) / 100n;
+      assert.equal(Number(payoutCents) - Math.round(arb.totalStakeMxn * 100), Math.round(arb.profitMxn * 100));
+    }
+  }
 });
