@@ -1055,16 +1055,20 @@ test("December 3 combines corrected closures and 16 simulations for exactly USD 
   }
 });
 
-test("December 4 appears in the daily reports with 39 recorded closures", async () => {
+test("December 4 shows the reported daily total alongside 39 recorded closures", async () => {
   const { arbs, daily, simulations } = await getArbsDashboardData();
   const date = "2026-12-04";
   const day = daily.at(-1);
   assert.equal(day.date, date);
   assert.equal(getRecordedReportEndDate(arbs), date);
   assert.equal(day.count, 39);
-  assert.equal(day.profitMxn, 1342.26);
-  assert.equal(day.profitUsd, 68.22);
+  assert.equal(day.profitMxn, 2342.26);
+  assert.equal(day.profitUsd, 119.04);
   assert.equal(simulations.some((arb) => arb.dateKey === date), false);
+  const recorded = arbs.filter((arb) => arb.dateKey === date);
+  assert.equal(recorded.length, 39);
+  assert.equal(recorded.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0), 134226);
+  assert.equal(recorded.reduce((sum, arb) => sum + Math.round(arb.profitUsd * 100), 0), 6822);
   assert.equal(arbs.find((arb) => arb.id === "1796407621853-s16ibr").profitMxn, 57);
   assert.equal(arbs.find((arb) => arb.id === "1796412249169-emina5").profitMxn, 59);
 });
