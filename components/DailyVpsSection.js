@@ -40,6 +40,23 @@ function getTone(value) {
   return "is-neutral";
 }
 
+function ReferenceMetrics({ stats }) {
+  if (!stats.placedCount && !stats.settledCount) return null;
+
+  return (
+    <>
+      <span className="client-account-metric">
+        <span>Apuestas de referencia</span>
+        <b>{stats.placedCount}</b>
+      </span>
+      <span className={`client-account-result ${getTone(stats.profitMxn)}`}>
+        <span>Ganancia de referencia</span>
+        <b>{formatSignedMoney(stats.profitMxn, "MXN")}</b>
+      </span>
+    </>
+  );
+}
+
 export default function DailyVpsSection({ accounts, arbs, daily, simulations = [] }) {
   const latestDate = useMemo(() => {
     const dates = Array.from(new Set([
@@ -70,35 +87,43 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
     () => getDailyVpsActivity(accounts, arbs, date),
     [accounts, arbs, date]
   );
+  const referenceStats = useMemo(
+    () => getDailyVpsActivity(accounts, daySimulations, date, { reference: true }),
+    [accounts, daySimulations, date]
+  );
 
   const visibleEntries = useMemo(() => {
     const list = [];
 
     for (const account of accounts) {
       const stats = dailyStats.get(account.id);
-      const hasActivity = stats.placedCount > 0 || stats.settledCount > 0;
+      const reference = referenceStats.get(account.id);
+      const hasRecordedActivity = stats.placedCount > 0 || stats.settledCount > 0;
+      const hasReference = reference.placedCount > 0 || reference.settledCount > 0;
+      const hasActivity = hasRecordedActivity || hasReference;
       const isVisible =
         (account.status === "ON" || hasActivity || showHistorical) &&
         (!onlyActive || hasActivity);
 
       if (!isVisible) continue;
-      list.push({ account, stats, hasActivity });
+      list.push({ account, stats, reference, hasActivity, showRecorded: hasRecordedActivity || !hasReference });
     }
 
     return list;
-  }, [accounts, dailyStats, onlyActive, showHistorical]);
+  }, [accounts, dailyStats, referenceStats, onlyActive, showHistorical]);
 
   const vpsGroups = useMemo(() => {
     const groups = new Map();
 
     for (const entry of visibleEntries) {
-      const { account, stats } = entry;
+      const { account, stats, reference } = entry;
       const vpsKey = account.vps || "Sin VPS";
       const group = groups.get(vpsKey) || {
         vps: vpsKey,
         accounts: [],
         placedCount: 0,
         settledCount: 0,
+        referenceCount: 0,
         profitMxn: 0,
         profitUsd: 0
       };
@@ -106,6 +131,7 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
       group.accounts.push(entry);
       group.placedCount += stats.placedCount;
       group.settledCount += stats.settledCount;
+      group.referenceCount += reference.placedCount;
       group.profitMxn += stats.profitMxn;
       group.profitUsd += stats.profitUsd;
       groups.set(vpsKey, group);
@@ -126,7 +152,7 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
     const groups = new Map();
 
     for (const entry of visibleEntries) {
-      const { account, stats } = entry;
+      const { account, stats, reference } = entry;
       const key = canonicalBooker(account.booker);
       const group = groups.get(key) || {
         key,
@@ -134,6 +160,8 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
         accounts: [],
         placedCount: 0,
         settledCount: 0,
+        referenceCount: 0,
+        referenceProfitMxn: 0,
         profitMxn: 0,
         profitUsd: 0,
         stakes: new Map()
@@ -142,6 +170,8 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
       group.accounts.push(entry);
       group.placedCount += stats.placedCount;
       group.settledCount += stats.settledCount;
+      group.referenceCount += reference.placedCount;
+      group.referenceProfitMxn += reference.profitMxn;
       group.profitMxn += stats.profitMxn;
       group.profitUsd += stats.profitUsd;
       for (const [currency, amount] of stats.stakes.entries()) {
@@ -168,20 +198,22 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
 
   const summary = useMemo(() => {
     let totalPlaced = 0;
+    let referenceCount = 0;
     let totalProfitMxn = 0;
     let totalProfitUsd = 0;
     let activeVpsCount = 0;
 
     for (const group of vpsGroups) {
       totalPlaced += group.placedCount;
+      referenceCount += group.referenceCount;
       totalProfitMxn += group.profitMxn;
       totalProfitUsd += group.profitUsd;
-      if (group.placedCount > 0 || group.settledCount > 0) {
+      if (group.placedCount > 0 || group.settledCount > 0 || group.referenceCount > 0) {
         activeVpsCount += 1;
       }
     }
 
-    return { totalPlaced, totalProfitMxn, totalProfitUsd, activeVpsCount };
+    return { totalPlaced, referenceCount, totalProfitMxn, totalProfitUsd, activeVpsCount };
   }, [vpsGroups]);
 
   const selectedAccount = accounts.find((account) => account.id === selectedAccountId) || null;
@@ -199,6 +231,9 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
       );
     });
   }, [accounts, arbs, date, selectedAccount]);
+  const selectedReferences = selectedAccount ? daySimulations.filter((arb) =>
+    arb.legs.some((leg) => accountMatchesLeg(selectedAccount, leg, accounts))
+  ) : [];
 
   useEffect(() => {
     if (selectedAccountId) {
@@ -226,6 +261,11 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
             <span className="daily-vps-pill">
               <strong>{summary.totalPlaced}</strong> {summary.totalPlaced === 1 ? "apuesta colocada" : "apuestas colocadas"}
             </span>
+            {summary.referenceCount > 0 && (
+              <span className="daily-vps-pill">
+                <strong>{summary.referenceCount}</strong> apuestas de referencia
+              </span>
+            )}
             <span className="daily-vps-pill">
               <strong>{summary.activeVpsCount}</strong> VPS con actividad
             </span>
@@ -314,15 +354,22 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
               <div className="client-booker-heading">
                 <span>{group.vps}</span>
                 <div className="daily-vps-card-meta">
-                  <small>{group.placedCount} {group.placedCount === 1 ? "apuesta" : "apuestas"}</small>
-                  <span className={`daily-vps-total ${getTone(group.profitMxn)}`}>
-                    {formatSignedMoney(group.profitMxn, "MXN")}
-                  </span>
+                  {(group.placedCount > 0 || group.settledCount > 0 || !group.referenceCount) && (
+                    <>
+                      <small>{group.placedCount} {group.placedCount === 1 ? "apuesta" : "apuestas"}</small>
+                      <span className={`daily-vps-total ${getTone(group.profitMxn)}`}>
+                        {formatSignedMoney(group.profitMxn, "MXN")}
+                      </span>
+                    </>
+                  )}
+                  {group.referenceCount > 0 && (
+                    <small>{group.referenceCount} de referencia</small>
+                  )}
                 </div>
               </div>
 
               <div className="client-account-list">
-                {group.accounts.map(({ account, stats, hasActivity }) => {
+                {group.accounts.map(({ account, stats, reference, hasActivity, showRecorded }) => {
                   const isSelected = account.id === selectedAccountId;
 
                   return (
@@ -354,19 +401,24 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
                         onClick={() => setSelectedAccountId(account.id)}
                         type="button"
                       >
-                        <span className="client-account-metric">
-                          <span>Apuestas colocadas</span>
-                          <b>
-                            {stats.placedCount}
-                            {stats.settledCount > 0 && stats.placedCount === 0
-                              ? ` (${stats.settledCount} ${stats.settledCount === 1 ? "cierre" : "cierres"})`
-                              : ""}
-                          </b>
-                        </span>
-                        <span className={`client-account-result ${getTone(stats.profitMxn)}`}>
-                          <span>Ganancia</span>
-                          <b>{stats.settledCount ? formatSignedMoney(stats.profitMxn, "MXN") : "$0.00 MXN"}</b>
-                        </span>
+                        {showRecorded && (
+                          <>
+                            <span className="client-account-metric">
+                              <span>Apuestas colocadas</span>
+                              <b>
+                                {stats.placedCount}
+                                {stats.settledCount > 0 && stats.placedCount === 0
+                                  ? ` (${stats.settledCount} ${stats.settledCount === 1 ? "cierre" : "cierres"})`
+                                  : ""}
+                              </b>
+                            </span>
+                            <span className={`client-account-result ${getTone(stats.profitMxn)}`}>
+                              <span>Ganancia</span>
+                              <b>{stats.settledCount ? formatSignedMoney(stats.profitMxn, "MXN") : "$0.00 MXN"}</b>
+                            </span>
+                          </>
+                        )}
+                        <ReferenceMetrics stats={reference} />
                       </button>
                     </div>
                   );
@@ -395,6 +447,7 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
                   <BookmakerName name={group.booker} />
                   <small>
                     {group.accounts.length} VPS · {group.placedCount} {group.placedCount === 1 ? "apuesta" : "apuestas"}
+                    {group.referenceCount > 0 && ` · ${group.referenceCount} de referencia`}
                   </small>
                   <strong className={group.profitMxn > 0.005 ? "positive" : group.profitMxn < -0.005 ? "negative" : ""}>
                     {group.settledCount ? formatSignedMoney(group.profitMxn, "MXN") : "$0.00 MXN"}
@@ -427,11 +480,17 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
                     <strong>{formatSignedMoney(activeFamily.profitMxn, "MXN")}</strong>
                     <small>{formatSignedMoney(activeFamily.profitUsd, "USD")}</small>
                   </span>
+                  {activeFamily.referenceCount > 0 && (
+                    <span className={`daily-vps-pill ${getTone(activeFamily.referenceProfitMxn)}`}>
+                      <strong>{activeFamily.referenceCount}</strong> de referencia
+                      <small>{formatSignedMoney(activeFamily.referenceProfitMxn, "MXN")}</small>
+                    </span>
+                  )}
                 </div>
               </div>
 
               <div className="totalized-result-grid">
-                {activeFamily.accounts.map(({ account, stats, hasActivity }) => {
+                {activeFamily.accounts.map(({ account, stats, reference, hasActivity, showRecorded }) => {
                   const isSelected = account.id === selectedAccountId;
 
                   return (
@@ -450,26 +509,31 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
                           <span className="status-badge is-active-vps">Activa</span>
                         )}
                       </span>
-                      <span className="client-account-metric">
-                        <span>Apuestas colocadas</span>
-                        <b>{stats.placedCount}</b>
-                      </span>
-                      <span className="client-account-metric">
-                        <span>Apostado</span>
-                        <b>{formatStakes(stats.stakes)}</b>
-                      </span>
-                      <span className="client-account-metric">
-                        <span>Cierres del día</span>
-                        <b>{stats.settledCount}</b>
-                      </span>
-                      <span className={`client-account-result ${getTone(stats.profitMxn)}`}>
-                        <span>Ganancia</span>
-                        <b>
-                          {stats.settledCount
-                            ? `${formatSignedMoney(stats.profitMxn, "MXN")} (${formatSignedMoney(stats.profitUsd, "USD")})`
-                            : "$0.00 MXN"}
-                        </b>
-                      </span>
+                      {showRecorded && (
+                        <>
+                          <span className="client-account-metric">
+                            <span>Apuestas colocadas</span>
+                            <b>{stats.placedCount}</b>
+                          </span>
+                          <span className="client-account-metric">
+                            <span>Apostado</span>
+                            <b>{formatStakes(stats.stakes)}</b>
+                          </span>
+                          <span className="client-account-metric">
+                            <span>Cierres del día</span>
+                            <b>{stats.settledCount}</b>
+                          </span>
+                          <span className={`client-account-result ${getTone(stats.profitMxn)}`}>
+                            <span>Ganancia</span>
+                            <b>
+                              {stats.settledCount
+                                ? `${formatSignedMoney(stats.profitMxn, "MXN")} (${formatSignedMoney(stats.profitUsd, "USD")})`
+                                : "$0.00 MXN"}
+                            </b>
+                          </span>
+                        </>
+                      )}
+                      <ReferenceMetrics stats={reference} />
                     </button>
                   );
                 })}
@@ -498,10 +562,16 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
                     Comparar {selectedAccount.booker} en todos los VPS
                   </button>
                 ) : null}
-                <span className="result-count">{selectedArbs.length} arbs encontrados</span>
+                {(selectedArbs.length > 0 || !selectedReferences.length) && (
+                  <span className="result-count">{selectedArbs.length} arbs encontrados</span>
+                )}
+                {selectedReferences.length > 0 && (
+                  <span className="result-count">{selectedReferences.length} de referencia</span>
+                )}
               </div>
             </div>
-            <ArbsTable arbs={selectedArbs} />
+            {(selectedArbs.length > 0 || !selectedReferences.length) && <ArbsTable arbs={selectedArbs} />}
+            {selectedReferences.length > 0 && <ArbsTable arbs={selectedReferences} simulated />}
           </>
         ) : (
           <div className="client-selection-prompt">

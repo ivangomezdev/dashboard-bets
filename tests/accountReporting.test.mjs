@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ACTIVE_CLIENT_COUNT, CLIENT_ACCOUNTS } from "../lib/clientAccounts.js";
 import { getArbsDashboardData } from "../lib/arbs.js";
-import { accountMatchesLeg, getAccountStats, getDailyAccountActivity, getDailyVpsActivity, getPeriodArbs, getRecordedAccountStats, getRecordedReportEndDate, getReportEndDate } from "../lib/accountReporting.js";
+import { accountMatchesLeg, canonicalBooker, getAccountStats, getDailyAccountActivity, getDailyVpsActivity, getPeriodArbs, getRecordedAccountStats, getRecordedReportEndDate, getReportEndDate } from "../lib/accountReporting.js";
 
 test("includes November 7 and excludes November 8 from activity, profit and report end date", () => {
   const account = { id: "jack-11", booker: "Jack", vps: "VPS 11", currency: "USDT" };
@@ -1055,20 +1055,55 @@ test("December 3 combines corrected closures and 16 simulations for exactly USD 
   }
 });
 
-test("December 4 shows the reported daily total alongside 39 recorded closures", async () => {
+test("December 4 preserves its daily total and 39 recorded closures with references for eligible empty accounts", async () => {
   const { arbs, daily, simulations } = await getArbsDashboardData();
   const date = "2026-12-04";
   const day = daily.at(-1);
   assert.equal(day.date, date);
   assert.equal(getRecordedReportEndDate(arbs), date);
   assert.equal(day.count, 39);
-  assert.equal(day.profitMxn, 2342.26);
-  assert.equal(day.profitUsd, 119.04);
-  assert.equal(simulations.some((arb) => arb.dateKey === date), false);
+  assert.equal(day.profitMxn, 1342.26);
+  assert.equal(day.profitUsd, 68.22);
+  assert.equal(day.profitWithSimulationsMxn, 2342.26);
+  assert.equal(day.profitWithSimulationsUsd, 119.04);
   const recorded = arbs.filter((arb) => arb.dateKey === date);
   assert.equal(recorded.length, 39);
   assert.equal(recorded.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0), 134226);
   assert.equal(recorded.reduce((sum, arb) => sum + Math.round(arb.profitUsd * 100), 0), 6822);
   assert.equal(arbs.find((arb) => arb.id === "1796407621853-s16ibr").profitMxn, 57);
   assert.equal(arbs.find((arb) => arb.id === "1796412249169-emina5").profitMxn, 59);
+
+  const references = simulations.filter((arb) => arb.dateKey === date);
+  assert.equal(references.length, 16);
+  assert.equal(references.filter((arb) => arb.replicationRole === "replica").length, 8);
+  assert.equal(references.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0), 100000);
+
+  const excluded = new Set([
+    "codere:VPS 14", "betsson:VPS 15", "pokerstars:VPS 12", "fortunejack:VPS 14",
+    "betfury:VPS 2", "betfury:VPS 14", "pokerstars:VPS 2"
+  ]);
+  const actualActivity = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, date);
+  const referenceActivity = getDailyVpsActivity(CLIENT_ACCOUNTS, references, date, { reference: true });
+  let coveredAccounts = 0;
+  let coveredLegs = 0;
+  for (const account of CLIENT_ACCOUNTS) {
+    const actual = actualActivity.get(account.id);
+    const reference = referenceActivity.get(account.id);
+    const key = `${canonicalBooker(account.booker)}:${account.vps}`;
+    const eligible = account.status === "ON" && !actual.placedCount && !actual.settledCount && !excluded.has(key);
+    assert.equal(reference.placedCount > 0, eligible, key);
+    assert.equal(reference.settledCount, reference.placedCount, key);
+    coveredAccounts += Number(eligible);
+    coveredLegs += reference.placedCount;
+  }
+  assert.equal(coveredAccounts, 28);
+  assert.equal(coveredLegs, 32);
+
+  for (const arb of references) {
+    assert.ok(recorded.some((row) => row.id === arb.simulationSource));
+    for (const leg of arb.legs) {
+      const payoutCents = (BigInt(Math.round(leg.stake * 100)) * BigInt(Math.round(leg.odds * 100)) + 50n) / 100n;
+      assert.equal(Number(payoutCents) - Math.round(arb.totalStakeMxn * 100), Math.round(arb.profitMxn * 100));
+    }
+  }
 });
