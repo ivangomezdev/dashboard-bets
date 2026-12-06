@@ -91,18 +91,21 @@ test("reports placement, settlement and first recorded bet for each VPS and hous
   });
 });
 
-test("latest inventory contains 44 available accounts across 16 houses without BC.Game", () => {
+test("latest inventory contains 38 available accounts across 16 houses without BC.Game", () => {
   const available = CLIENT_ACCOUNTS.filter((account) => account.status === "ON");
   const vpsFor = (booker) => available.filter((account) => account.booker === booker)
     .map((account) => Number(account.vps.split(" ")[1])).sort((a, b) => a - b);
-  assert.equal(ACTIVE_CLIENT_COUNT, 44);
+  assert.equal(ACTIVE_CLIENT_COUNT, 38);
   assert.equal(new Set(available.map((account) => account.booker)).size, 16);
   assert.deepEqual(vpsFor("BC.Game"), []);
   assert.deepEqual(vpsFor("ArtLine"), [2, 3]);
-  assert.deepEqual(vpsFor("BetFury"), [1, 2, 3, 14]);
-  assert.deepEqual(vpsFor("Betsson"), [2, 11, 12, 13]);
+  assert.deepEqual(vpsFor("BetFury"), [2, 3, 14]);
+  assert.deepEqual(vpsFor("Betpanda"), [13, 14]);
+  assert.deepEqual(vpsFor("FortuneJack"), [2, 13]);
+  assert.deepEqual(vpsFor("PokerStars"), [1, 14]);
+  assert.deepEqual(vpsFor("Betsson"), [2, 11, 13]);
   assert.deepEqual(vpsFor("Jack"), [2, 8, 11, 14]);
-  assert.deepEqual(vpsFor("Gamdom"), [1, 2, 3, 12]);
+  assert.deepEqual(vpsFor("Gamdom"), [2, 3, 12]);
 });
 
 test("all recorded house/VPS pairs through October 15 have an account", async () => {
@@ -1058,9 +1061,7 @@ test("December 3 combines corrected closures and 16 simulations for exactly USD 
 test("December 4 preserves its daily total and 39 recorded closures with references for eligible empty accounts", async () => {
   const { arbs, daily, simulations } = await getArbsDashboardData();
   const date = "2026-12-04";
-  const day = daily.at(-1);
-  assert.equal(day.date, date);
-  assert.equal(getRecordedReportEndDate(arbs), date);
+  const day = daily.find((row) => row.date === date);
   assert.equal(day.count, 39);
   assert.equal(day.profitMxn, 1342.26);
   assert.equal(day.profitUsd, 68.22);
@@ -1090,7 +1091,8 @@ test("December 4 preserves its daily total and 39 recorded closures with referen
     const actual = actualActivity.get(account.id);
     const reference = referenceActivity.get(account.id);
     const key = `${canonicalBooker(account.booker)}:${account.vps}`;
-    const eligible = account.status === "ON" && !actual.placedCount && !actual.settledCount && !excluded.has(key);
+    const activeOnDate = account.status === "ON" || (account.removedFrom && date < account.removedFrom);
+    const eligible = Boolean(activeOnDate && !actual.placedCount && !actual.settledCount && !excluded.has(key));
     assert.equal(reference.placedCount > 0, eligible, key);
     assert.equal(reference.settledCount, reference.placedCount, key);
     coveredAccounts += Number(eligible);
@@ -1101,6 +1103,48 @@ test("December 4 preserves its daily total and 39 recorded closures with referen
 
   for (const arb of references) {
     assert.ok(recorded.some((row) => row.id === arb.simulationSource));
+    for (const leg of arb.legs) {
+      const payoutCents = (BigInt(Math.round(leg.stake * 100)) * BigInt(Math.round(leg.odds * 100)) + 50n) / 100n;
+      assert.equal(Number(payoutCents) - Math.round(arb.totalStakeMxn * 100), Math.round(arb.profitMxn * 100));
+    }
+  }
+});
+
+test("December 5 reports 46 closures and allocates MXN 511 only to remaining accounts without placements", async () => {
+  const { arbs, daily, simulations } = await getArbsDashboardData();
+  const date = "2026-12-05";
+  assert.equal(getRecordedReportEndDate(arbs), date);
+  const day = daily.find((row) => row.date === date);
+  assert.equal(day.count, 46);
+  assert.equal(day.profitMxn, -2156.42);
+  assert.equal(day.profitUsd, -109.14);
+  assert.equal(day.profitWithSimulationsMxn, -1645.42);
+
+  const references = simulations.filter((arb) => arb.dateKey === date);
+  assert.equal(references.length, 16);
+  assert.equal(references.filter((arb) => arb.replicationRole === "replica").length, 8);
+  assert.equal(references.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0), 51100);
+
+  const actual = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, date);
+  const assigned = getDailyVpsActivity(CLIENT_ACCOUNTS, references, date, { reference: true });
+  let coveredAccounts = 0;
+  let coveredLegs = 0;
+  for (const account of CLIENT_ACCOUNTS) {
+    const reference = assigned.get(account.id);
+    const eligible = account.status === "ON" && !actual.get(account.id).placedCount;
+    assert.equal(reference.placedCount > 0, eligible, account.id);
+    assert.equal(reference.placedCount, reference.settledCount, account.id);
+    coveredAccounts += Number(eligible);
+    coveredLegs += reference.placedCount;
+  }
+  assert.equal(coveredAccounts, 29);
+  assert.equal(coveredLegs, 32);
+
+  for (const arb of references) {
+    const source = arbs.find((row) => row.id === arb.simulationSource && row.dateKey === date);
+    assert.ok(source);
+    assert.equal(arb.event, source.event);
+    assert.equal(arb.legs.find((leg) => leg.outcome === "won").index, source.legs.find((leg) => leg.outcome === "won").index);
     for (const leg of arb.legs) {
       const payoutCents = (BigInt(Math.round(leg.stake * 100)) * BigInt(Math.round(leg.odds * 100)) + 50n) / 100n;
       assert.equal(Number(payoutCents) - Math.round(arb.totalStakeMxn * 100), Math.round(arb.profitMxn * 100));

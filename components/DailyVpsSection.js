@@ -96,21 +96,23 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
     const list = [];
 
     for (const account of accounts) {
+      if (account.removedFrom && date >= account.removedFrom) continue;
+      const isAvailable = account.status === "ON" || Boolean(account.removedFrom);
       const stats = dailyStats.get(account.id);
       const reference = referenceStats.get(account.id);
       const hasRecordedActivity = stats.placedCount > 0 || stats.settledCount > 0;
       const hasReference = reference.placedCount > 0 || reference.settledCount > 0;
       const hasActivity = hasRecordedActivity || hasReference;
       const isVisible =
-        (account.status === "ON" || hasActivity || showHistorical) &&
+        (isAvailable || hasActivity || showHistorical) &&
         (!onlyActive || hasActivity);
 
       if (!isVisible) continue;
-      list.push({ account, stats, reference, hasActivity, showRecorded: hasRecordedActivity || !hasReference });
+      list.push({ account, stats, reference, hasActivity, isAvailable, showRecorded: hasRecordedActivity || !hasReference });
     }
 
     return list;
-  }, [accounts, dailyStats, referenceStats, onlyActive, showHistorical]);
+  }, [accounts, dailyStats, referenceStats, date, onlyActive, showHistorical]);
 
   const vpsGroups = useMemo(() => {
     const groups = new Map();
@@ -490,7 +492,7 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
               </div>
 
               <div className="totalized-result-grid">
-                {activeFamily.accounts.map(({ account, stats, reference, hasActivity, showRecorded }) => {
+                {activeFamily.accounts.map(({ account, stats, reference, hasActivity, isAvailable, showRecorded }) => {
                   const isSelected = account.id === selectedAccountId;
 
                   return (
@@ -503,7 +505,7 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
                     >
                       <span className="client-account-meta">
                         <span>{account.vps}</span>
-                        {account.status !== "ON" ? (
+                        {!isAvailable ? (
                           <span className="status-badge is-neutral">{account.status}</span>
                         ) : (
                           <span className="status-badge is-active-vps">Activa</span>

@@ -48,13 +48,13 @@ export default function ClientsSection({ accounts, arbs, daily }) {
   ])).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort().reverse(), [arbs, daily]);
   const date = dates.includes(selectedDate) ? selectedDate : dates[0] || "";
   const selectedAccount = accounts.find((account) =>
-    account.id === selectedAccountId && (showHistorical || account.status === "ON"));
+    account.id === selectedAccountId && !account.removedFrom && (showHistorical || account.status === "ON"));
 
   const groupedAccounts = useMemo(() => {
     const groups = new Map();
 
     for (const account of accounts) {
-      if (!showHistorical && account.status !== "ON") continue;
+      if (account.removedFrom || (!showHistorical && account.status !== "ON")) continue;
       const key = canonicalBooker(account.booker);
       const group = groups.get(key) || { booker: account.booker, accounts: [] };
       group.accounts.push(account);
