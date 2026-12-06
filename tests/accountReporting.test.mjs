@@ -1116,9 +1116,16 @@ test("December 5 reports 46 closures and allocates MXN 511 only to remaining acc
   assert.equal(getRecordedReportEndDate(arbs), date);
   const day = daily.find((row) => row.date === date);
   assert.equal(day.count, 46);
-  assert.equal(day.profitMxn, -2156.42);
-  assert.equal(day.profitUsd, -109.14);
-  assert.equal(day.profitWithSimulationsMxn, -1645.42);
+  assert.equal(day.profitMxn, -284.36);
+  assert.equal(day.profitUsd, -14.4);
+  assert.equal(day.profitWithSimulationsMxn, 226.64);
+  assert.equal(day.profitWithSimulationsUsd, 11.48);
+  const manchester = arbs.find((arb) => arb.id === "1796493301775-h0vyq8");
+  assert.equal(manchester.profitMxn, 0);
+  assert.equal(manchester.profitUsd, 0);
+  const zenit = arbs.find((arb) => arb.id === "1796482768987-ukf47s");
+  assert.equal(zenit.profitMxn, -1218.37);
+  assert.equal(zenit.profitUsd, -61.66);
 
   const references = simulations.filter((arb) => arb.dateKey === date);
   assert.equal(references.length, 16);
