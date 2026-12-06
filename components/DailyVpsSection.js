@@ -81,8 +81,6 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
     () => simulations.filter((arb) => arb.dateKey === date),
     [simulations, date]
   );
-  const simulatedProfitMxn = daySimulations.reduce((total, arb) => total + arb.profitMxn, 0);
-
   const dailyStats = useMemo(
     () => getDailyVpsActivity(accounts, arbs, date),
     [accounts, arbs, date]
@@ -315,13 +313,6 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
           </label>
         </div>
       </div>
-
-      {daySimulations.length > 0 ? (
-        <details className="table-section">
-          <summary>Tanda de referencia · {daySimulations.length} arbs · {formatSignedMoney(simulatedProfitMxn, "MXN")}</summary>
-          <ArbsTable arbs={daySimulations} simulated />
-        </details>
-      ) : null}
 
       <div className="totalized-dimension-toggle" role="tablist" aria-label="Modo de comparación diario">
         <button
