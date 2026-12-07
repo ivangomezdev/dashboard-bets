@@ -30,7 +30,7 @@ function inferSport(arb) {
   return { icon: "⚽", label: "Futbol" };
 }
 
-export default function ArbsTable({ arbs, simulated = false }) {
+export default function ArbsTable({ arbs, simulated = false, scenarioUsdPerMxn }) {
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(arbs.length / pageSize));
@@ -57,7 +57,6 @@ export default function ArbsTable({ arbs, simulated = false }) {
   const firstVisible = (page - 1) * pageSize + 1;
   const lastVisible = Math.min(page * pageSize, arbs.length);
   const currency = simulated ? "MXN" : "USD";
-  const formatAmount = simulated ? formatMoney : formatMxnAsUsd;
 
   return (
     <>
@@ -100,6 +99,11 @@ export default function ArbsTable({ arbs, simulated = false }) {
           <tbody>
             {visibleArbs.map((arb) => {
               const sport = inferSport(arb);
+              const formatAmount = simulated
+                ? formatMoney
+                : arb.synthetic && scenarioUsdPerMxn
+                  ? (amount) => formatMoney(amount * scenarioUsdPerMxn, "USD")
+                  : formatMxnAsUsd;
 
               return (
                 <tr key={arb.id}>

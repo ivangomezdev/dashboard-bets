@@ -267,7 +267,7 @@ export default function Dashboard({ onLogout }) {
           label="Día más reciente"
           value={lastDay ? formatMoney(lastDayProfitUsd, "USD") : "$0.00"}
           detail={lastDay?.profitWithSimulationsUsd !== undefined
-            ? `${lastDay.date} · Total combinado · ${formatMoney(lastDay.profitWithSimulationsMxn, "MXN")} MXN`
+            ? `${lastDay.date} · ${formatMoney(lastDay.profitWithSimulationsMxn, "MXN")} MXN`
             : lastDay ? `${lastDay.date} · ${lastDay.count} arbs` : "Sin datos"}
           tone={lastDayProfitUsd >= 0 ? "good" : "bad"}
         />
