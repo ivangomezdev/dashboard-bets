@@ -12,7 +12,7 @@ import TotalizedSection from "@/components/TotalizedSection";
 import WithdrawalsSection from "@/components/WithdrawalsSection";
 import { ACTIVE_CLIENT_COUNT, CLIENT_ACCOUNTS } from "@/lib/clientAccounts";
 import { formatMoney } from "@/lib/format";
-import { NOVEMBER_30_EXPENSES_USD, WITHDRAWALS } from "@/lib/withdrawals";
+import { DECEMBER_8_EXPENSES_USD, NOVEMBER_30_EXPENSES_USD, WITHDRAWALS } from "@/lib/withdrawals";
 
 // Saldo confirmado antes de registrar el 21/11.
 const BALANCE_BEFORE_NOVEMBER_21_USD = 11632.70;
@@ -49,7 +49,8 @@ const CURRENT_BALANCE_USD =
   DECEMBER_2_BALANCE_CREDIT_USD +
   DECEMBER_3_BALANCE_CREDIT_USD +
   DECEMBER_4_BALANCE_CREDIT_USD -
-  DECEMBER_6_BALANCE_DEBIT_USD;
+  DECEMBER_6_BALANCE_DEBIT_USD -
+  DECEMBER_8_EXPENSES_USD;
 
 function withoutUsdCode(value) {
   return String(value).trim().replace(/^(-?)USD\s*/i, "$1$");
