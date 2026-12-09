@@ -1259,7 +1259,7 @@ test("December 8 combines its 6 closures with scenarios across the 21 requested 
   assert.equal(day.profitWithSimulationsUsd, 72.96);
 
   const scenarios = simulations.filter((arb) => arb.dateKey === date);
-  assert.equal(scenarios.length, 22);
+  assert.equal(scenarios.length, 23);
   assert.equal(scenarios.filter((arb) => arb.replicationRole === "replica").length, 11);
   assert.equal(scenarios.reduce((total, arb) => total + Math.round(arb.profitMxn * 100), 0), 158007);
 
@@ -1267,18 +1267,26 @@ test("December 8 combines its 6 closures with scenarios across the 21 requested 
   const assignedIds = CLIENT_ACCOUNTS.filter((account) => assignments.get(account.id).placedCount).map((account) => account.id).sort();
   assert.deepEqual(assignedIds, [
     "vps-1-pokerstars", "vps-10-sportsbetio", "vps-10-stake", "vps-11-betsson",
-    "vps-11-codere", "vps-11-shuffle", "vps-13-betsson", "vps-13-fortunejack",
-    "vps-14-betfury", "vps-14-betpanda", "vps-14-pokerstars", "vps-2-codere",
-    "vps-2-shuffle", "vps-3-betfury", "vps-6-stake", "vps-8-betpanda",
-    "vps-8-fortunejack", "vps-8-shuffle", "vps-8-sportsbetio", "vps-9-sportsbetio",
-    "vps-9-stake"
+    "vps-11-codere", "vps-11-shuffle", "vps-12-codere", "vps-12-gamdom",
+    "vps-13-betsson", "vps-13-fortunejack", "vps-14-betfury", "vps-14-betpanda",
+    "vps-14-pokerstars", "vps-2-codere", "vps-2-shuffle", "vps-3-betfury",
+    "vps-6-stake", "vps-8-betpanda", "vps-8-fortunejack", "vps-8-shuffle",
+    "vps-8-sportsbetio", "vps-9-sportsbetio", "vps-9-stake"
   ]);
+  assert.equal(assignments.get("vps-12-codere").profitMxn, 0);
+  assert.equal(assignments.get("vps-12-gamdom").profitMxn, 0);
 
   const actualById = new Map(arbs.filter((arb) => arb.dateKey === date).map((arb) => [arb.id, arb]));
   for (const arb of scenarios) {
     const source = actualById.get(arb.simulationSource);
     assert.ok(source, arb.id);
     assert.equal(arb.event, source.event);
+    if (arb.legs.every((leg) => leg.outcome === "void")) {
+      assert.ok(source.legs.every((leg) => leg.outcome === "void"));
+      assert.equal(arb.profitMxn, 0);
+      assert.equal(arb.payoutMxn, arb.totalStakeMxn);
+      continue;
+    }
     assert.equal(arb.legs.find((leg) => leg.outcome === "won").index, source.legs.find((leg) => leg.outcome === "won").index);
     for (const leg of arb.legs) {
       const payout = Math.round(leg.stake * Math.round(leg.odds * 100));
