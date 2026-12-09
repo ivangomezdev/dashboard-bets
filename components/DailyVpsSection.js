@@ -88,6 +88,7 @@ export default function DailyVpsSection({ accounts, arbs, daily, simulations = [
 
     for (const account of accounts) {
       if (account.removedFrom && date >= account.removedFrom) continue;
+      if (account.addedFrom && date < account.addedFrom) continue;
       const isAvailable = account.status === "ON" || Boolean(account.removedFrom);
       const recorded = dailyStats.get(account.id);
       const reference = referenceStats.get(account.id);
