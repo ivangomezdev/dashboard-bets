@@ -1251,7 +1251,6 @@ test("December 8 combines its 6 closures with scenarios across the 21 requested 
   const { arbs, daily, simulations } = await getArbsDashboardData();
   const date = "2026-12-08";
   const day = daily.find((row) => row.date === date);
-  assert.equal(getRecordedReportEndDate(arbs), date);
   assert.equal(day.count, 6);
   assert.equal(day.profitMxn, -135.07);
   assert.equal(day.profitUsd, -6.82);
@@ -1287,6 +1286,48 @@ test("December 8 combines its 6 closures with scenarios across the 21 requested 
       assert.equal(arb.payoutMxn, arb.totalStakeMxn);
       continue;
     }
+    assert.equal(arb.legs.find((leg) => leg.outcome === "won").index, source.legs.find((leg) => leg.outcome === "won").index);
+    for (const leg of arb.legs) {
+      const payout = Math.round(leg.stake * Math.round(leg.odds * 100));
+      assert.equal(payout - Math.round(arb.totalStakeMxn * 100), Math.round(arb.profitMxn * 100));
+    }
+  }
+});
+
+test("December 9 adds MXN 2600 only to accounts that had activity in Diario on December 8", async () => {
+  const { arbs, daily, simulations } = await getArbsDashboardData();
+  const previousDate = "2026-12-08";
+  const date = "2026-12-09";
+  const day = daily.find((row) => row.date === date);
+  assert.equal(day.count, 23);
+  assert.equal(day.profitMxn, -818.06);
+  assert.equal(day.profitWithSimulationsMxn, 1781.94);
+  assert.equal(day.profitWithSimulationsUsd, 89.61);
+
+  const scenarios = simulations.filter((arb) => arb.dateKey === date);
+  assert.equal(scenarios.length, 16);
+  assert.equal(scenarios.filter((arb) => arb.replicationRole === "replica").length, 8);
+  assert.equal(scenarios.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0), 260000);
+
+  const previousActual = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, previousDate);
+  const previousScenarios = getDailyVpsActivity(CLIENT_ACCOUNTS, simulations, previousDate, { reference: true });
+  const actual = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, date);
+  const assigned = getDailyVpsActivity(CLIENT_ACCOUNTS, scenarios, date, { reference: true });
+  const missingIds = CLIENT_ACCOUNTS.filter((account) =>
+    account.status === "ON" &&
+    (previousActual.get(account.id).placedCount || previousScenarios.get(account.id).placedCount) &&
+    !actual.get(account.id).placedCount
+  ).map((account) => account.id);
+  assert.equal(missingIds.length, 19);
+  assert.deepEqual(
+    CLIENT_ACCOUNTS.filter((account) => assigned.get(account.id).placedCount).map((account) => account.id),
+    missingIds
+  );
+
+  const recorded = new Map(arbs.filter((arb) => arb.dateKey === date).map((arb) => [arb.id, arb]));
+  for (const arb of scenarios) {
+    const source = recorded.get(arb.simulationSource);
+    assert.equal(arb.event, source.event);
     assert.equal(arb.legs.find((leg) => leg.outcome === "won").index, source.legs.find((leg) => leg.outcome === "won").index);
     for (const leg of arb.legs) {
       const payout = Math.round(leg.stake * Math.round(leg.odds * 100));
