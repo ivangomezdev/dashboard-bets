@@ -1295,7 +1295,7 @@ test("December 8 combines its 6 closures with scenarios across the 21 requested 
   }
 });
 
-test("December 9 adds MXN 2600 only to accounts that had activity in Diario on December 8", async () => {
+test("December 9 adds MXN 2600 across the accounts identified in Diario and the four requested VPS", async () => {
   const { arbs, daily, simulations } = await getArbsDashboardData();
   const previousDate = "2026-12-08";
   const date = "2026-12-09";
@@ -1325,9 +1325,10 @@ test("December 9 adds MXN 2600 only to accounts that had activity in Diario on D
     !actual.get(account.id).placedCount
   ).map((account) => account.id);
   assert.equal(missingIds.length, 19);
+  const requestedIds = ["vps-13-betpanda", "vps-13-codere", "vps-3-gamdom", "vps-14-jack"];
   assert.deepEqual(
-    CLIENT_ACCOUNTS.filter((account) => assigned.get(account.id).placedCount).map((account) => account.id),
-    missingIds
+    CLIENT_ACCOUNTS.filter((account) => assigned.get(account.id).placedCount).map((account) => account.id).sort(),
+    [...missingIds, ...requestedIds].sort()
   );
 
   const recorded = new Map(arbs.filter((arb) => arb.dateKey === date).map((arb) => [arb.id, arb]));
