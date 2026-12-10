@@ -91,22 +91,23 @@ test("reports placement, settlement and first recorded bet for each VPS and hous
   });
 });
 
-test("latest inventory contains 42 available accounts across 16 houses without BC.Game", () => {
+test("latest inventory contains 45 available accounts across 16 houses without BC.Game", () => {
   const available = CLIENT_ACCOUNTS.filter((account) => account.status === "ON");
   const vpsFor = (booker) => available.filter((account) => account.booker === booker)
     .map((account) => Number(account.vps.split(" ")[1])).sort((a, b) => a - b);
-  assert.equal(ACTIVE_CLIENT_COUNT, 42);
+  assert.equal(ACTIVE_CLIENT_COUNT, 45);
   assert.equal(new Set(available.map((account) => account.booker)).size, 16);
   assert.deepEqual(vpsFor("BC.Game"), []);
   assert.deepEqual(vpsFor("ArtLine"), [2, 3, 11]);
-  assert.deepEqual(vpsFor("BetFury"), [2, 3, 14]);
+  assert.deepEqual(vpsFor("BetFury"), [2, 3, 14, 15]);
   assert.deepEqual(vpsFor("Betpanda"), [8, 13, 14]);
-  assert.deepEqual(vpsFor("FortuneJack"), [2, 8, 13]);
+  assert.deepEqual(vpsFor("FortuneJack"), [2, 8, 13, 15]);
   assert.deepEqual(vpsFor("Shuffle"), [2, 8, 11, 14]);
   assert.deepEqual(vpsFor("PokerStars"), [1, 14]);
   assert.deepEqual(vpsFor("Betsson"), [11, 13]);
   assert.deepEqual(vpsFor("Jack"), [2, 8, 11, 14]);
   assert.deepEqual(vpsFor("Gamdom"), [2, 3, 12]);
+  assert.deepEqual(vpsFor("Stake"), [6, 9, 10, 15]);
 });
 
 test("all recorded house/VPS pairs through October 15 have an account", async () => {
@@ -1313,6 +1314,10 @@ test("December 9 adds MXN 2600 only to accounts that had activity in Diario on D
   const previousActual = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, previousDate);
   const previousScenarios = getDailyVpsActivity(CLIENT_ACCOUNTS, simulations, previousDate, { reference: true });
   const actual = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, date);
+  assert.equal(actual.get("vps-2-ps3838").placedCount, 10);
+  assert.equal(actual.get("vps-15-betfury").placedCount, 1);
+  assert.equal(actual.get("vps-15-fortunejack").placedCount, 1);
+  assert.equal(actual.get("vps-15-stake").placedCount, 1);
   const assigned = getDailyVpsActivity(CLIENT_ACCOUNTS, scenarios, date, { reference: true });
   const missingIds = CLIENT_ACCOUNTS.filter((account) =>
     account.status === "ON" &&
