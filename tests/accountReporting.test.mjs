@@ -1301,8 +1301,9 @@ test("December 9 adds MXN 2600 only to accounts that had activity in Diario on D
   const day = daily.find((row) => row.date === date);
   assert.equal(day.count, 23);
   assert.equal(day.profitMxn, -818.06);
+  assert.equal(day.profitUsd, -41.14);
   assert.equal(day.profitWithSimulationsMxn, 1781.94);
-  assert.equal(day.profitWithSimulationsUsd, 89.61);
+  assert.equal(day.profitWithSimulationsUsd, 96.91);
 
   const scenarios = simulations.filter((arb) => arb.dateKey === date);
   assert.equal(scenarios.length, 16);
