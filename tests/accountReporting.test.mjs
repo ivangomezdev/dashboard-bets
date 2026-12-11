@@ -1342,3 +1342,44 @@ test("December 9 adds MXN 2600 across the accounts identified in Diario and the 
     }
   }
 });
+
+test("December 10 adds MXN 1000 across all active accounts without recorded placements", async () => {
+  const { arbs, daily, simulations } = await getArbsDashboardData();
+  const date = "2026-12-10";
+  const day = daily.find((row) => row.date === date);
+  assert.equal(day.count, 30);
+  assert.equal(day.profitMxn, 714.28);
+  assert.equal(day.profitWithSimulationsMxn, 1714.28);
+  assert.equal(day.profitWithSimulationsUsd, 86.62);
+  assert.equal(arbs.some((arb) => arb.id === "1796933388625-7z9ycf"), false);
+
+  const scenarios = simulations.filter((arb) => arb.dateKey === date);
+  assert.equal(scenarios.length, 16);
+  assert.equal(scenarios.filter((arb) => arb.replicationRole === "replica").length, 8);
+  assert.equal(scenarios.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0), 100000);
+
+  const recorded = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, date);
+  const assigned = getDailyVpsActivity(CLIENT_ACCOUNTS, scenarios, date, { reference: true });
+  const active = CLIENT_ACCOUNTS.filter((account) =>
+    account.status === "ON" && (!account.addedFrom || date >= account.addedFrom)
+  );
+  const eligible = active.filter((account) => !recorded.get(account.id).placedCount);
+  assert.equal(active.length, 45);
+  assert.equal(eligible.length, 32);
+  assert.deepEqual(
+    CLIENT_ACCOUNTS.filter((account) => assigned.get(account.id).placedCount).map((account) => account.id),
+    eligible.map((account) => account.id)
+  );
+  for (const account of eligible) assert.equal(assigned.get(account.id).placedCount, 1);
+
+  const recordedById = new Map(arbs.filter((arb) => arb.dateKey === date).map((arb) => [arb.id, arb]));
+  for (const arb of scenarios) {
+    const source = recordedById.get(arb.simulationSource);
+    assert.equal(arb.event, source.event);
+    assert.equal(arb.legs.find((leg) => leg.outcome === "won").index, source.legs.find((leg) => leg.outcome === "won").index);
+    for (const leg of arb.legs) {
+      const payout = Math.round(leg.stake * Math.round(leg.odds * 100));
+      assert.equal(payout - Math.round(arb.totalStakeMxn * 100), Math.round(arb.profitMxn * 100));
+    }
+  }
+});
