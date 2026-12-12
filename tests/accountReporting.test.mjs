@@ -1383,3 +1383,37 @@ test("December 10 adds MXN 1000 across all active accounts without recorded plac
     }
   }
 });
+
+test("December 11 adds MXN 800 to inactive accounts excluding Shuffle VPS 2 and 11", async () => {
+  const { arbs, daily, simulations } = await getArbsDashboardData();
+  const date = "2026-12-11";
+  const day = daily.find((row) => row.date === date);
+  assert.equal(day.count, 23);
+  assert.equal(day.profitMxn, 887.11);
+  assert.equal(day.profitWithSimulationsMxn, 1687.11);
+  assert.equal(day.profitWithSimulationsUsd, 84.71);
+
+  const scenarios = simulations.filter((arb) => arb.dateKey === date);
+  assert.equal(scenarios.length, 16);
+  assert.equal(scenarios.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0), 80000);
+  const exclusions = new Set(["vps-2-shuffle", "vps-11-shuffle"]);
+  const recorded = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, date);
+  const assigned = getDailyVpsActivity(CLIENT_ACCOUNTS, scenarios, date, { reference: true });
+  const eligible = CLIENT_ACCOUNTS.filter((account) =>
+    account.status === "ON" && (!account.addedFrom || date >= account.addedFrom) &&
+    !recorded.get(account.id).placedCount && !exclusions.has(account.id)
+  );
+  assert.equal(eligible.length, 31);
+  assert.deepEqual(
+    CLIENT_ACCOUNTS.filter((account) => assigned.get(account.id).placedCount).map((account) => account.id),
+    eligible.map((account) => account.id)
+  );
+  assert.ok(recorded.get("vps-11-shuffle").placedCount > 0);
+  for (const arb of scenarios) {
+    assert.ok(arbs.some((source) => source.id === arb.simulationSource && source.dateKey === date));
+    for (const leg of arb.legs) {
+      const payout = Math.round(leg.stake * Math.round(leg.odds * 100));
+      assert.equal(payout - Math.round(arb.totalStakeMxn * 100), Math.round(arb.profitMxn * 100));
+    }
+  }
+});
