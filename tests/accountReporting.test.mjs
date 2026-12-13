@@ -1417,3 +1417,47 @@ test("December 11 adds MXN 800 to inactive accounts excluding Shuffle VPS 2 and 
     }
   }
 });
+
+test("December 12 adds MXN 1200 once across 32 accounts, excluding Shuffle VPS 2 and 11", async () => {
+  const { arbs, daily, simulations } = await getArbsDashboardData();
+  const date = "2026-12-12";
+  const day = daily.find((row) => row.date === date);
+  assert.equal(day.count, 38);
+  assert.equal(day.profitMxn, 802.75);
+  assert.equal(day.profitUsd, 40.37);
+  assert.equal(day.profitWithSimulationsMxn, 2002.75);
+  assert.equal(day.profitWithSimulationsUsd, 100.72);
+  const sources = new Map(arbs.filter((arb) => arb.dateKey === date).map((arb) => [arb.id, arb]));
+  assert.equal(sources.get("1797097031797-hs4oil").legs[1].outcome, "won");
+  assert.equal(sources.get("1797107287022-uv21i4").profitMxn, 56);
+
+  const scenarios = simulations.filter((arb) => arb.dateKey === date);
+  assert.equal(scenarios.length, 16);
+  assert.equal(scenarios.reduce((sum, arb) => sum + Math.round(arb.profitMxn * 100), 0), 120000);
+  const recorded = getDailyVpsActivity(CLIENT_ACCOUNTS, arbs, date);
+  const assigned = getDailyVpsActivity(CLIENT_ACCOUNTS, scenarios, date, { reference: true });
+  const excluded = new Set(["vps-2-shuffle", "vps-11-shuffle"]);
+  for (const account of CLIENT_ACCOUNTS) {
+    const eligible = account.status === "ON" && (!account.addedFrom || date >= account.addedFrom) &&
+      !recorded.get(account.id).placedCount && !excluded.has(account.id);
+    assert.equal(assigned.get(account.id).placedCount, eligible ? 1 : 0, account.id);
+  }
+  assert.equal([...assigned.values()].filter((row) => row.placedCount).length, 32);
+  const groups = Map.groupBy(scenarios, (arb) => arb.simulationSource);
+  assert.equal(groups.size, 8);
+  for (const [id, pair] of groups) {
+    const source = sources.get(id);
+    assert.deepEqual(pair.map((arb) => arb.replicationRole).sort(), ["primary", "replica"]);
+    for (const arb of pair) {
+      assert.equal(arb.event, source.event);
+      assert.deepEqual(arb.legs.map((leg) => leg.outcome), source.legs.map((leg) => leg.outcome));
+      const stake = arb.legs.reduce((sum, leg) => sum + Math.round(leg.stake * 100), 0);
+      assert.equal(stake, Math.round(arb.totalStakeMxn * 100));
+      for (const leg of arb.legs) {
+        const payout = Math.round(leg.stake * Math.round(leg.odds * 100));
+        assert.equal(payout, Math.round(arb.payoutMxn * 100));
+        assert.equal(payout - stake, Math.round(arb.profitMxn * 100));
+      }
+    }
+  }
+});
